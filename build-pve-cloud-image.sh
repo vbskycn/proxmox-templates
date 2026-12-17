@@ -1062,7 +1062,7 @@ run_privileged env TMPDIR="${SPARSIFY_TMPDIR}" LIBGUESTFS_BACKEND="${LIBGUESTFS_
   virt-sparsify --check-tmpdir=ignore --compress "${WORK_IMAGE}" "${FINAL_IMAGE}"
 
 run_privileged chown "$(id -u):$(id -g)" "${FINAL_IMAGE}"
-rm -rf "${SPARSIFY_TMPDIR}"
+run_privileged rm -rf "${SPARSIFY_TMPDIR}"
 
 # -----------------------------
 # 8. 生成校验文件与结果摘要
