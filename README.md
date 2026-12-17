@@ -56,7 +56,31 @@ bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/mai
 - 通过 `releases/latest` 重定向获取最新 Release 标签（自动绕过 GitHub 匿名 API 限流，API 兜底），也支持用 `RELEASE_TAG` 指定历史版本。
 - 自动校验本地已有镜像哈希，已下载且校验通过时直接复用；大镜像自动下载分卷、合并、校验 SHA256 并在校验后自动清理分卷防占满根分区。
 - 自动识别 PVE 存储（优先 `local-lvm`，否则选第一个支持 `images`/`rootdir` 的存储），并在导入磁盘后动态读取 `unused0` 真实卷路径——**原生兼容 LVM-thin、ZFS、Ceph、Dir（`local`）、NFS、CIFS 等全部存储类型**。
-- 自动按服务器版/桌面版分别配置最佳显示设备（服务器用 `serial0`，桌面用 `virtio,memory=64` + `tablet`）、`qemu-guest-agent`（启用 `fstrim_cloned_disks=1`）与 Cloud-init。
+- 自动按服务器版/桌面版分别配置最佳显示设备（服务器用 `serial0`，桌面用 `virtio,memory=64` + `tablet`）、`qemu-guest-agent`（启用 `fstrim_cloned_disks=1`）、Cloud-init 及版本备注元数据。
+- 支持**安全更新已有模板**：下载前预检绝不覆盖普通业务 VM，先下载校验新镜像再替换旧模板；已是最新版本自动跳过。
+
+### 一键更新已安装模板
+
+发布新版本后，直接在 PVE 宿主机执行下面一行，即可自动扫描本机已安装的本仓库模板，**自动保留原存储、网桥、内存、IP 等配置**，仅更新有新版本的模板（已是最新版自动跳过）：
+
+```bash
+bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh) --update-all -y
+```
+
+或在交互菜单中选择 **`0) 更新本机所有已安装的本仓库模板`**。
+
+如果只想更新某一个指定模板（允许覆盖旧模板）：
+
+```bash
+ASSUME_YES=true UPDATE_EXISTING=true IMAGE_ID=debian13 \
+bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
+```
+
+> 安全说明：
+> - **绝不会覆盖普通虚拟机**：如果目标 `VMID` 不是模板（无 `template: 1`），脚本在下载镜像前直接拦截退出。
+> - **完整克隆（Full Clone）不受影响**：更新旧模板不会影响任何已通过 `--full 1` 克隆出来的虚拟机。
+> - **链接克隆（Linked Clone）保护**：若旧模板仍被链接克隆依赖导致 PVE 拒绝删除，脚本不会强拆，新版镜像已缓存在本地，可直接换新 `VMID` 秒建。
+> - 如需即使版本号相同也强制重建，追加 `--force`（或 `FORCE_UPDATE=true`）。
 
 ### 常用非交互示例
 
