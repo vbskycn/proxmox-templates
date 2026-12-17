@@ -44,7 +44,7 @@
 
 ---
 
-## 在 PVE 上一键快速导入（推荐）
+## 在 PVE 上一键快速导入
 
 在 PVE 宿主机 SSH 中直接执行下面一行即可交互式创建模板（选好系统后可一路回车）：
 
@@ -147,58 +147,6 @@ docker --version
 node --version
 python3 --version
 ls /usr/local/bin/python3.*
-```
-
----
-
-## 手动导入参考（了解底层步骤）
-
-如果你想完全手动执行，下面展示通用模板命令（镜像文件名见下表）：
-
-| `IMAGE_ID` | Release 镜像文件名 |
-| --- | --- |
-| `debian12` | `debian-12-genericcloud-amd64-pve-custom.qcow2` |
-| `debian13` | `debian-13-genericcloud-amd64-pve-custom.qcow2` |
-| `debian13desktop` | `debian-13-desktop-xfce-amd64-pve-custom.qcow2` |
-| `ubuntu2404` | `ubuntu-24.04-server-cloudimg-amd64-pve-custom.qcow2` |
-| `ubuntu2604` | `ubuntu-26.04-server-cloudimg-amd64-pve-custom.qcow2` |
-| `ubuntu2604desktop` | `ubuntu-26.04-desktop-cloudimg-amd64-pve-custom.qcow2` |
-| `rocky9` | `rocky-9-genericcloud-amd64-pve-custom.qcow2` |
-| `rocky10` | `rocky-10-genericcloud-amd64-pve-custom.qcow2` |
-| `almalinux9` | `almalinux-9-genericcloud-amd64-pve-custom.qcow2` |
-
-```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="$(curl -fsIL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" | awk -F'/tag/' '{print $2}')"
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-
-VMID=9013
-STORAGE="local-lvm"
-NAME="debian-13-dev-template"
-IMAGE="debian-13-genericcloud-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
-
-mkdir -p "${IMAGE_DIR}" && cd "${IMAGE_DIR}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
-
-qm create "${VMID}" \
-  --machine q35 --cpu cputype=host --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" --scsihw virtio-scsi-single \
-  --serial0 socket --vga serial0 \
-  --net0 virtio,bridge=vmbr0 --agent 1,fstrim_cloned_disks=1 \
-  --ostype l26 --memory 2048 --cores 2
-# 桌面版请把 --serial0 socket --vga serial0 替换为：--vga virtio,memory=64 --tablet 1
-
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-DISK_REF="$(qm config "${VMID}" | awk '/^unused0:/ {print $2; exit}')"
-qm set "${VMID}" --scsi0 "${DISK_REF},discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-qm set "${VMID}" --ciuser root --cipassword "password"
-# 桌面版建议改为普通用户：--ciuser debian 或 --ciuser ubuntu
-qm template "${VMID}"
 ```
 
 ---
