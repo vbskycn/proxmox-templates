@@ -1,0 +1,44 @@
+name: Lint Scripts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    name: ShellCheck & Syntax Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Bash syntax check
+        run: |
+          bash -n build-pve-cloud-image.sh
+          bash -n import-pve-template.sh
+
+      - name: ShellCheck (host + embedded guest script)
+        run: |
+          shellcheck build-pve-cloud-image.sh import-pve-template.sh
+          tmp_guest="$(mktemp)"
+          {
+            echo "#!/bin/bash"
+            echo "set -euo pipefail"
+            for v in PKG_MANAGER DOCKER_OS DESKTOP_FLAVOR DEFAULT_DESKTOP_USER ROOT_PASSWORD TIMEZONE NODE_MAJOR PYTHON_VERSION PYTHON_SHORT_VERSION INSTALL_DOCKER INSTALL_NODE INSTALL_EXTRA_PYTHON REMOVE_SNAPD KEEP_BUILD_TOOLS CLEAN_DOCS APPLY_UPDATES; do
+              echo "${v}=''"
+            done
+            sed -n "/^cat >> \"\${GUEST_SCRIPT}\" <<'GUEST_EOF'$/,/^GUEST_EOF$/p" build-pve-cloud-image.sh | sed '1d;$d'
+          } > "${tmp_guest}"
+          bash -n "${tmp_guest}"
+          shellcheck "${tmp_guest}"
+          rm -f "${tmp_guest}"
+
+      - name: Verify help output
+        run: |
+          chmod +x ./build-pve-cloud-image.sh
+          ./build-pve-cloud-image.sh --help

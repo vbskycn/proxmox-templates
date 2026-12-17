@@ -1,649 +1,260 @@
 # Proxmox PVE Cloud Templates
 
-这个仓库用于构建可在 PVE / Proxmox VE 中直接使用的 Debian / Ubuntu Cloud Image 模板。
+用于在 **Proxmox VE（PVE）** 中快速部署开箱即用的 Linux Cloud-init 虚拟机模板。覆盖主流 **Debian / Ubuntu / Rocky Linux / AlmaLinux** 服务器版与两款中文桌面版，内置常用运维开发工具，且核心运行环境默认自动跟踪**最新稳定版**。
 
-## 支持镜像
+## 支持镜像（9 个 amd64 模板）
 
-每次 GitHub Actions 会构建 6 个 amd64 镜像：
+| `IMAGE_ID` | 系统 | 建议 VMID | 模板名 | 虚拟磁盘 | 默认用户 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `debian12` | Debian 12 (Bookworm) | `9012` | `debian-12-dev-template` | `8G` | `root` | 经典稳定服务器版 |
+| `debian13` | Debian 13 (Trixie) | `9013` | `debian-13-dev-template` | `8G` | `root` | 最新稳定服务器版（默认推荐） |
+| `debian13desktop` | **Debian 13 Xfce 轻量桌面版** | `9113` | `debian-13-desktop-template` | `16G` | `debian` | X11 + LightDM + **xrdp** + 中文，2G 内存流畅，无需分卷 |
+| `ubuntu2404` | Ubuntu 24.04 LTS (Noble) | `9024` | `ubuntu-24.04-dev-template` | `8G` | `root` | 长期支持服务器版 |
+| `ubuntu2604` | Ubuntu 26.04 LTS (Resolute) | `9026` | `ubuntu-26.04-dev-template` | `8G` | `root` | 最新 LTS 服务器版 |
+| `ubuntu2604desktop` | **Ubuntu 26.04 LTS GNOME 桌面版** | `9126` | `ubuntu-26.04-desktop-template` | `20G` | `ubuntu` | 完整 `linux-generic` 内核 + 原生 Wayland + GNOME RDP + 中文 |
+| `rocky9` | Rocky Linux 9 | `9039` | `rocky-9-dev-template` | `12G` | `root` | 企业级 RHEL 9 兼容（支持全部 x86-64-v2 宿主机） |
+| `rocky10` | Rocky Linux 10 | `9040` | `rocky-10-dev-template` | `12G` | `root` | 新一代 RHEL 10 兼容（需宿主机 CPU 支持 `x86-64-v3`） |
+| `almalinux9` | AlmaLinux 9 | `9049` | `almalinux-9-dev-template` | `12G` | `root` | 企业级 RHEL 9 兼容 |
 
-| 系统 | 文件名 |
-| --- | --- |
-| Debian 12 | `debian-12-genericcloud-amd64-pve-custom.qcow2` |
-| Debian 13 | `debian-13-genericcloud-amd64-pve-custom.qcow2` |
-| Ubuntu 22.04 LTS | `ubuntu-22.04-server-cloudimg-amd64-pve-custom.qcow2` |
-| Ubuntu 24.04 LTS | `ubuntu-24.04-server-cloudimg-amd64-pve-custom.qcow2` |
-| Ubuntu 26.04 LTS | `ubuntu-26.04-server-cloudimg-amd64-pve-custom.qcow2` |
-| Ubuntu 26.04 LTS 桌面版 | `ubuntu-26.04-desktop-cloudimg-amd64-pve-custom.qcow2` |
+> 已移除较老的 Ubuntu 22.04 模板，聚焦当前主流 LTS/稳定版及企业常用系统。
 
-## 默认集成
+## 默认集成（全部默认跟踪最新稳定版）
 
-- PVE：`cloud-init`、`qemu-guest-agent`、`spice-vdagent`
-- 基础工具：`wget`、`curl`、`git`、`vim`、`nano`、`unzip`、`zip`、`rsync`
-- 网络排障：`net-tools`、`iproute2`、`ping`、`arping`、`tracepath`、`traceroute`、`mtr-tiny`、`dnsutils`、`telnet`、`nmap`、`iperf3`、`tcpdump`、`lsof`、`socat`、`whois`
-- 性能观察：`htop`、`atop`、`iotop`、`iftop`、`nload`、`sysstat`
-- Shell 辅助：`tmux`、`screen`、`bash-completion`、`less`、`most`、`tree`、`jq`
-- Docker：默认安装 Docker CE 官方 stable APT 源版本，可在工作流中关闭
-- Node.js：默认安装 NodeSource 24.x LTS，可在工作流中关闭
-- Python：保留系统 `python3`，默认额外安装 `/usr/local/bin/python3.14`
-- 桌面版：Ubuntu 26.04 使用官方 `ubuntu-desktop` 元包；服务器版不安装桌面环境
-- 桌面版中文：默认安装简体中文语言包、Noto CJK 字体和中文输入法，并把系统 locale 设置为 `zh_CN.UTF-8`
+- **PVE 协同**：`cloud-init`、`qemu-guest-agent`、`spice-vdagent`（已配置 `net.ifnames=0` 适配 PVE NoCloud `eth0` 网络）
+- **基础工具**：`wget`、`curl`、`git`、`vim`、`nano`、`unzip`、`zip`、`rsync`、`pv`、`dos2unix`
+- **网络排障**：`net-tools`、`iproute2`、`ping`、`traceroute`、`mtr`、`dnsutils`/`bind-utils`、`nmap`、`iperf3`、`tcpdump`、`lsof`、`socat`、`whois`
+- **性能观察**：`htop`、`atop`、`iotop`、`iftop`、`nload`、`sysstat`
+- **Shell 辅助**：`tmux`、`screen`、`bash-completion`、`less`、`tree`、`jq`、`zstd`
+- **Docker CE**：默认安装官方 `stable` 源最新稳定版（可在构建时关闭）
+- **Node.js**：默认自动解析并安装官方**最新 LTS 主版本**（`NODE_MAJOR=lts`，可在构建时指定版本或关闭）
+- **Python**：保留系统 `python3` 不破坏系统包管理器，默认额外源码编译安装官方**最新正式稳定版**（`PYTHON_VERSION=latest`，安装到 `/opt/python-<版本>` 并软链至 `/usr/local/bin/python3.x` / `pip3.x`；编译工具默认在构建后自动清理，可勾选 `keep_build_tools` 保留）
+- **桌面环境**：
+  - `debian13desktop`：完整 `linux-image-amd64` 桌面内核 + Xfce4 + LightDM + Firefox ESR + `xrdp` + 简体中文 + Noto CJK + `ibus-libpinyin`
+  - `ubuntu2604desktop`：完整 `linux-generic` 桌面内核 + 官方 `ubuntu-desktop`（原生 Wayland）+ `gnome-remote-desktop` + 简体中文语言包 + Noto CJK + `ibus-libpinyin`
 
-默认模板偏轻量：Docker、Node.js、额外 Python 都是可选项，默认开启。启用额外 Python 时，编译 Python 3.14 所需的 `gcc`、`g++`、`make`、`cmake`、`build-essential` 等工具会临时安装，构建结束后清理。运行工作流时勾选 `keep_build_tools` 可保留这批编译环境；如果关闭 `install_extra_python`，则不会额外安装这批编译工具。
-
-桌面版会明显更大，工作流中只给桌面版单独使用 `20G` 虚拟磁盘；服务器版仍保持默认 `8G`。
-
-如果桌面版镜像超过 GitHub Release 单个附件大小限制，工作流会自动切成 `.part-000`、`.part-001` 等分卷。下载后在同一目录执行 `cat 镜像名.qcow2.part-* > 镜像名.qcow2` 合并，再用对应 `.sha256` 校验。
-
-默认构建时会执行系统更新，尽量减少首次登录后提示大量可升级安全更新。如果某次上游更新导致构建失败，可以在工作流里取消勾选 `apply_updates` 后重新构建。
-
-默认 root 登录：
+默认初始凭据：
 
 ```text
-用户：root
-密码：password
-SSH：22
+服务器版默认登录：root / password（SSH 端口 22）
+桌面版默认登录：  debian / password（Debian 13 桌面）或 ubuntu / password（Ubuntu 26.04 桌面）
+                 桌面版同样保留 root / password 的 SSH 登录权限
 ```
 
-公开环境请首次启动后立即改密码，或使用 Cloud-init 注入 SSH 公钥。
+> 公开或生产环境请首次启动后立即修改密码，或在导入/克隆时通过 Cloud-init 注入 SSH 公钥。
 
-## 在 PVE 上直接使用 Release 镜像
+---
 
-推荐在 PVE 主机上使用仓库内的一键脚本。它会自动完成：
+## 在 PVE 上一键快速导入（推荐）
 
-- 可选手动指定 GitHub Release 标签；如果不填，则自动读取本仓库最新 Release 标签。
-- 自动识别 PVE 存储名，优先使用 `local-lvm`，没有时选择第一个支持 `images` 或 `rootdir` 的存储。
-- 自动下载单文件镜像或桌面版分卷，并合并校验 SHA256。
-- 自动创建 VM、导入磁盘、设置 Cloud-init、转换为模板。
-
-在 PVE SSH 中粘贴下面一行即可交互创建模板：选了系统后可以一路回车，其他在pve的web介面修改也是可以的
+在 PVE 宿主机 SSH 中直接执行下面一行即可交互式创建模板（选好系统后可一路回车）：
 
 ```bash
 bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
 ```
 
-如果想完全非交互，也可以用环境变量指定参数：
+脚本会自动完成：
+- 通过 `releases/latest` 重定向获取最新 Release 标签（自动绕过 GitHub 匿名 API 限流，API 兜底），也支持用 `RELEASE_TAG` 指定历史版本。
+- 自动校验本地已有镜像哈希，已下载且校验通过时直接复用；大镜像自动下载分卷、合并、校验 SHA256 并在校验后自动清理分卷防占满根分区。
+- 自动识别 PVE 存储（优先 `local-lvm`，否则选第一个支持 `images`/`rootdir` 的存储），并在导入磁盘后动态读取 `unused0` 真实卷路径——**原生兼容 LVM-thin、ZFS、Ceph、Dir（`local`）、NFS、CIFS 等全部存储类型**。
+- 自动按服务器版/桌面版分别配置最佳显示设备（服务器用 `serial0`，桌面用 `virtio,memory=64` + `tablet`）、`qemu-guest-agent`（启用 `fstrim_cloned_disks=1`）与 Cloud-init。
+
+### 常用非交互示例
+
+快速导入 Debian 13 轻量桌面版（全自动无需回车）：
 
 ```bash
-ASSUME_YES=true IMAGE_ID=ubuntu2604desktop VMID=9126 NAME=ubuntu-26.04-desktop-template bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
+ASSUME_YES=true IMAGE_ID=debian13desktop \
+bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
 ```
 
-固定 IP 示例：
+导入 Ubuntu 26.04 GNOME 桌面版并预设固定 IP 与 DNS：
 
 ```bash
+ASSUME_YES=true \
 IMAGE_ID=ubuntu2604desktop \
 VMID=9126 \
 IPCONFIG0='ip=192.168.1.226/24,gw=192.168.1.1' \
 NAMESERVER='223.5.5.5' \
-ASSUME_YES=true \
 bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
 ```
 
-可选的 `IMAGE_ID`：
-
-```text
-debian12
-debian13
-ubuntu2204
-ubuntu2404
-ubuntu2604
-ubuntu2604desktop
-```
-
-如果你的 PVE 是默认安装，通常直接运行一键脚本即可。创建完成后，新建虚拟机只需要克隆对应模板。
-
-下面的长命令示例适合想手动理解每一步的用户参考。
-
-如需先查看 PVE 存储列表：
+导入 Rocky Linux 9 到指定存储并注入 SSH 公钥：
 
 ```bash
-pvesm status
+ASSUME_YES=true \
+IMAGE_ID=rocky9 \
+STORAGE=local-zfs \
+SSHKEYS=~/.ssh/authorized_keys \
+bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
 ```
 
-### Debian 12 模板
-
-下面示例会创建 VMID `9012`，模板名 `debian-12-dev-template`。
+批量一次性导入多套常用模板：
 
 ```bash
-# -----------------------------
-# 1. 基础变量
-# -----------------------------
-
-# GitHub 仓库。
-REPO="vbskycn/proxmox-templates"
-
-# 可选：如果想固定使用某个版本，就在这里填写 Release 标签。
-# 留空时会自动使用本仓库最新 Release。
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-
-if [ -z "${RELEASE_TAG}" ]; then
-  RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-fi
-if [ -z "${RELEASE_TAG}" ]; then
-  echo "无法获取最新 Release 标签，请检查网络或 GitHub API 访问。"
-  exit 1
-fi
-
-# Release 下载基础地址。
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-
-# PVE 模板 VMID，建议 9000 段专门留给模板。
-VMID=9012
-
-# 自动识别 PVE 存储名：优先 local-lvm，否则选择第一个支持 images/rootdir 的存储。
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  if [ -z "${STORAGE}" ]; then
-    STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-  fi
-fi
-
-if [ -z "${STORAGE}" ]; then
-  echo "无法自动识别 PVE 存储名，请先执行 pvesm status 查看，并手动设置 STORAGE。"
-  exit 1
-fi
-
-echo "使用 Release：${RELEASE_TAG}"
-echo "使用存储：${STORAGE}"
-
-# 模板名称。
-NAME="debian-12-dev-template"
-
-# 镜像文件名。
-IMAGE="debian-12-genericcloud-amd64-pve-custom.qcow2"
-
-# 镜像保存目录。
-IMAGE_DIR="/root/cloud-image"
-
-# -----------------------------
-# 2. 下载镜像和校验文件
-# -----------------------------
-
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-
-# 校验 SHA256。这里兼容旧版本 sha256 文件里带绝对路径的情况。
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
-
-# -----------------------------
-# 3. 创建 PVE 模板虚拟机
-# -----------------------------
-
-# 创建一个空 VM，后面把 cloud image 导入为系统盘。
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --serial0 socket \
-  --vga serial0 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 2048 \
-  --cores 2
-
-# 导入 qcow2 镜像到 PVE 存储。
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-
-# 把导入后的磁盘挂到 scsi0，并开启 discard/ssd 标记。
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-
-# 设置从 scsi0 启动。
-qm set "${VMID}" --boot order=scsi0
-
-# Cloud-init 默认使用 DHCP 获取 IP。
-qm set "${VMID}" --ipconfig0 ip=dhcp
-
-# 如果希望模板默认使用固定 IP，可以注释上一行 DHCP，并取消下面两行注释。
-# 注意按你的网段修改 IP、网关和 DNS。
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.212/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-
-# Cloud-init 默认 root 用户和密码。
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-
-# 如果需要 SSH 公钥登录，可以取消下一行注释，并确认文件存在。
-# qm set "${VMID}" --sshkeys ~/.ssh/authorized_keys
-
-# 转换成模板。
-qm template "${VMID}"
+for id in debian13 debian13desktop ubuntu2604 rocky9; do
+  ASSUME_YES=true IMAGE_ID="${id}" \
+  bash <(wget -qO- https://raw.githubusercontent.com/vbskycn/proxmox-templates/main/import-pve-template.sh)
+done
 ```
 
-如果你的 PVE 存储类型不同，导入后的磁盘名可能和 `vm-${VMID}-disk-0` 不一致。可以先执行 `qm config "${VMID}"` 查看 `unused0` 对应的磁盘名，再替换 `--scsi0` 后面的磁盘路径。
+---
 
-### Debian 13 模板
+## 桌面版使用说明
 
-```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-[ -n "${RELEASE_TAG}" ] || RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-[ -n "${RELEASE_TAG}" ] || { echo "无法获取最新 Release 标签"; exit 1; }
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-VMID=9013
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-[ -n "${STORAGE}" ] || { echo "无法自动识别 PVE 存储名"; exit 1; }
-NAME="debian-13-dev-template"
-IMAGE="debian-13-genericcloud-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
+两款桌面版均已安装完整桌面内核（含 DRM/KMS/`virtio-gpu` 驱动）、清理串口主控制台残留并预配置普通桌面用户与中文环境：
 
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
+1. **Debian 13 Xfce 轻量桌面版（`debian13desktop`，首选推荐）**
+   - 适合绝大多数 PVE 用户与低配虚拟机（`2C / 2G` 即可流畅运行，镜像轻巧无需分卷）。
+   - 开机后在 PVE Web 控制台（noVNC）直接用 `debian / password` 登录中文桌面。
+   - 已内置配置好 **`xrdp`**，直接使用 Windows「远程桌面连接（mstsc）」连虚拟机 IP 的 `3389` 端口即可进入中文 Xfce 桌面。
 
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --serial0 socket \
-  --vga serial0 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 2048 \
-  --cores 2
+2. **Ubuntu 26.04 LTS GNOME 桌面版（`ubuntu2604desktop`）**
+   - 适合需要现代 GNOME 50 桌面的用户（建议 `2C / 4G` 以上内存）。
+   - Ubuntu 26.04（GNOME 50）为**纯 Wayland 架构**（上游已移除 GNOME Xorg 会话），请勿手动写入 `WaylandEnable=false`。
+   - 开机后在 PVE 控制台直接用 `ubuntu / password` 登录；如需远程桌面，进入桌面后在 **设置 → 系统 → 远程桌面** 开启 GNOME 原生 RDP（不再使用不兼容 Wayland 的 `xrdp`）。
 
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-# 如需模板默认固定 IP，可改用下面两行，并注释上一行 DHCP。
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.213/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-qm template "${VMID}"
-```
+> 提示：如果从模板克隆桌面 VM 时，您手动在 PVE 的 Cloud-init 界面把用户改成了 `root`，由于 GDM3 / LightDM 默认禁止 `root` 图形登录，请改回普通用户名（如 `debian` / `ubuntu` 或自定义用户名）再启动。
 
-### Ubuntu 22.04 模板
+---
+
+## 克隆虚拟机与开机验证
+
+从模板 `9013`（Debian 13）克隆一台新 VM（VMID `101`）：
 
 ```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-[ -n "${RELEASE_TAG}" ] || RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-[ -n "${RELEASE_TAG}" ] || { echo "无法获取最新 Release 标签"; exit 1; }
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-VMID=9022
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-[ -n "${STORAGE}" ] || { echo "无法自动识别 PVE 存储名"; exit 1; }
-NAME="ubuntu-22.04-dev-template"
-IMAGE="ubuntu-22.04-server-cloudimg-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
+qm clone 9013 101 --name debian13-vm --full 1
 
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
+# 可选：扩容磁盘（Cloud-init 开机自动扩展分区）
+# qm resize 101 scsi0 +20G
 
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --serial0 socket \
-  --vga serial0 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 2048 \
-  --cores 2
-
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-# 如需模板默认固定 IP，可改用下面两行，并注释上一行 DHCP。
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.222/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-qm template "${VMID}"
-```
-
-### Ubuntu 24.04 模板
-
-```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-[ -n "${RELEASE_TAG}" ] || RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-[ -n "${RELEASE_TAG}" ] || { echo "无法获取最新 Release 标签"; exit 1; }
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-VMID=9024
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-[ -n "${STORAGE}" ] || { echo "无法自动识别 PVE 存储名"; exit 1; }
-NAME="ubuntu-24.04-dev-template"
-IMAGE="ubuntu-24.04-server-cloudimg-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
-
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
-
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --serial0 socket \
-  --vga serial0 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 2048 \
-  --cores 2
-
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-# 如需模板默认固定 IP，可改用下面两行，并注释上一行 DHCP。
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.224/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-qm template "${VMID}"
-```
-
-### Ubuntu 26.04 模板
-
-```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-[ -n "${RELEASE_TAG}" ] || RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-[ -n "${RELEASE_TAG}" ] || { echo "无法获取最新 Release 标签"; exit 1; }
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-VMID=9026
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-[ -n "${STORAGE}" ] || { echo "无法自动识别 PVE 存储名"; exit 1; }
-NAME="ubuntu-26.04-dev-template"
-IMAGE="ubuntu-26.04-server-cloudimg-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
-
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
-
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --serial0 socket \
-  --vga serial0 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 2048 \
-  --cores 2
-
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-# 如需模板默认固定 IP，可改用下面两行，并注释上一行 DHCP。
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.226/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-qm template "${VMID}"
-```
-
-### Ubuntu 26.04 桌面版模板
-
-```bash
-REPO="vbskycn/proxmox-templates"
-RELEASE_TAG="${RELEASE_TAG:-}"
-# RELEASE_TAG="pve-cloud-templates-2026.05.08"
-[ -n "${RELEASE_TAG}" ] || RELEASE_TAG="$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-[ -n "${RELEASE_TAG}" ] || { echo "无法获取最新 Release 标签"; exit 1; }
-BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
-VMID=9126
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-[ -n "${STORAGE}" ] || { echo "无法自动识别 PVE 存储名"; exit 1; }
-NAME="ubuntu-26.04-desktop-template"
-IMAGE="ubuntu-26.04-desktop-cloudimg-amd64-pve-custom.qcow2"
-IMAGE_DIR="/root/cloud-image"
-
-mkdir -p "${IMAGE_DIR}"
-cd "${IMAGE_DIR}"
-wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
-if wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"; then
-  :
-else
-  rm -f "${IMAGE}" "${IMAGE}.part-"*
-  part=0
-  while true; do
-    part_name="$(printf '%s.part-%03d' "${IMAGE}" "${part}")"
-    wget -O "${part_name}" "${BASE_URL}/${part_name}" || break
-    part=$((part + 1))
-  done
-  [ "${part}" -gt 0 ] || { echo "无法下载桌面版镜像或分卷"; exit 1; }
-  cat "${IMAGE}.part-"* > "${IMAGE}"
-fi
-awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
-
-qm create "${VMID}" \
-  --machine q35 \
-  --cpu cputype=host \
-  --name "${NAME}" \
-  --scsi2 "${STORAGE}:cloudinit" \
-  --vga virtio \
-  --tablet 1 \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=vmbr0 \
-  --agent 1 \
-  --ostype l26 \
-  --memory 4096 \
-  --cores 2
-
-qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
-qm set "${VMID}" --scsi0 "${STORAGE}:vm-${VMID}-disk-0,discard=on,ssd=1"
-qm set "${VMID}" --boot order=scsi0
-qm set "${VMID}" --ipconfig0 ip=dhcp
-# qm set "${VMID}" --ipconfig0 ip=192.168.1.226/24,gw=192.168.1.1
-# qm set "${VMID}" --nameserver 223.5.5.5
-qm set "${VMID}" --ciuser root
-qm set "${VMID}" --cipassword "password"
-qm template "${VMID}"
-```
-
-建议 VMID 规划：
-
-| 系统 | 建议 VMID | 模板名 |
-| --- | --- | --- |
-| Debian 12 | `9012` | `debian-12-dev-template` |
-| Debian 13 | `9013` | `debian-13-dev-template` |
-| Ubuntu 22.04 | `9022` | `ubuntu-22.04-dev-template` |
-| Ubuntu 24.04 | `9024` | `ubuntu-24.04-dev-template` |
-| Ubuntu 26.04 | `9026` | `ubuntu-26.04-dev-template` |
-| Ubuntu 26.04 桌面版 | `9126` | `ubuntu-26.04-desktop-template` |
-
-桌面版创建模板时，下载文件名改成 `ubuntu-26.04-desktop-cloudimg-amd64-pve-custom.qcow2`。为了能在 PVE Web 控制台看到图形桌面，`qm create` 建议把服务器示例里的 `--vga serial0` 改成 `--vga virtio`，并额外加上 `--tablet 1`。桌面登录建议使用 Cloud-init 创建普通用户；SSH root 登录仍按模板默认配置保留。
-
-Ubuntu 26.04 桌面版保留官方首次设置向导。建议首次进入桌面后按向导创建普通用户和桌面密码；固定 IP、DNS 等网络设置也可以在桌面网络设置里调整。PVE 的 Cloud-init `cipassword` / `ipconfig0` 对桌面版仅作为辅助配置，服务器版仍推荐使用 Cloud-init 批量注入。
-
-如果桌面版能 SSH 登录但 PVE 控制台黑屏，通常是图形登录管理器或 Wayland/Xorg 会话问题。新模板已强制 GDM 使用 Xorg。旧 VM 可先 SSH 登录检查：
-
-```bash
-systemctl status gdm3 --no-pager
-systemctl get-default
-journalctl -u gdm3 -b --no-pager | tail -100
-cat /etc/gdm3/daemon.conf
-```
-
-## 克隆测试 VM
-
-比如从模板 `9013` 克隆一台测试 VM，VMID 为 `101`：
-
-```bash
-if pvesm status | awk 'NR>1 {print $1}' | grep -qx "local-lvm"; then
-  STORAGE="local-lvm"
-else
-  STORAGE="$(pvesm status --content images 2>/dev/null | awk 'NR==2 {print $1}')"
-  [ -n "${STORAGE}" ] || STORAGE="$(pvesm status --content rootdir 2>/dev/null | awk 'NR==2 {print $1}')"
-fi
-
-qm clone 9013 101 \
-  --name debian13-dev-test \
-  --full 1 \
-  --storage "${STORAGE}"
-
-# 增加磁盘容量
-#qm resize 101 scsi0 +22G
-
-# 默认继承模板里的 DHCP 配置。
-# 如果希望这台克隆 VM 使用固定 IP，可在启动前取消下面两行注释。
+# 可选：为新 VM 设置固定 IP、DNS 或新密码
 # qm set 101 --ipconfig0 ip=192.168.1.101/24,gw=192.168.1.1
 # qm set 101 --nameserver 223.5.5.5
-
-# 如需给这台克隆 VM 单独注入 root 密码，可在启动前取消下一行注释。
 # qm set 101 --cipassword "你的新密码"
 
 qm start 101
 ```
 
-查看 IP：
+查看 IP 与开机自检：
 
 ```bash
+# 在 PVE 宿主机查看 VM IP
 qm guest cmd 101 network-get-interfaces
-```
 
-SSH 登录：
-
-```bash
-ssh root@虚拟机IP
-```
-
-进入系统后建议检查：
-
-```bash
+# SSH 登录 VM 后检查组件版本
 systemctl status qemu-guest-agent --no-pager
-command -v docker >/dev/null && docker --version || true
-command -v node >/dev/null && node --version || true
+docker --version
+node --version
 python3 --version
-command -v python3.14 >/dev/null && python3.14 --version || true
+ls /usr/local/bin/python3.*
 ```
 
-## Fork 后自己构建
+---
 
-如果你想用自己的 GitHub 仓库自动构建：
+## 手动导入参考（了解底层步骤）
 
-1. 点击 GitHub 页面右上角 `Fork`
-2. 进入你自己的 fork 仓库
-3. 打开 `Actions`
-4. 如果 GitHub 提示需要启用 Actions，点击启用
-5. 选择 `Build PVE Cloud Templates`
-6. 点击 `Run workflow`
-7. 保持默认即可开始构建
+如果你想完全手动执行，下面展示通用模板命令（镜像文件名见下表）：
 
-可选项：
+| `IMAGE_ID` | Release 镜像文件名 |
+| --- | --- |
+| `debian12` | `debian-12-genericcloud-amd64-pve-custom.qcow2` |
+| `debian13` | `debian-13-genericcloud-amd64-pve-custom.qcow2` |
+| `debian13desktop` | `debian-13-desktop-xfce-amd64-pve-custom.qcow2` |
+| `ubuntu2404` | `ubuntu-24.04-server-cloudimg-amd64-pve-custom.qcow2` |
+| `ubuntu2604` | `ubuntu-26.04-server-cloudimg-amd64-pve-custom.qcow2` |
+| `ubuntu2604desktop` | `ubuntu-26.04-desktop-cloudimg-amd64-pve-custom.qcow2` |
+| `rocky9` | `rocky-9-genericcloud-amd64-pve-custom.qcow2` |
+| `rocky10` | `rocky-10-genericcloud-amd64-pve-custom.qcow2` |
+| `almalinux9` | `almalinux-9-genericcloud-amd64-pve-custom.qcow2` |
 
-| 选项 | 默认值 | 说明 |
+```bash
+REPO="vbskycn/proxmox-templates"
+RELEASE_TAG="$(curl -fsIL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" | awk -F'/tag/' '{print $2}')"
+BASE_URL="https://github.com/${REPO}/releases/download/${RELEASE_TAG}"
+
+VMID=9013
+STORAGE="local-lvm"
+NAME="debian-13-dev-template"
+IMAGE="debian-13-genericcloud-amd64-pve-custom.qcow2"
+IMAGE_DIR="/root/cloud-image"
+
+mkdir -p "${IMAGE_DIR}" && cd "${IMAGE_DIR}"
+wget -O "${IMAGE}.sha256" "${BASE_URL}/${IMAGE}.sha256"
+wget -O "${IMAGE}" "${BASE_URL}/${IMAGE}"
+awk -v image="${IMAGE}" '{print $1 "  " image}' "${IMAGE}.sha256" | sha256sum -c -
+
+qm create "${VMID}" \
+  --machine q35 --cpu cputype=host --name "${NAME}" \
+  --scsi2 "${STORAGE}:cloudinit" --scsihw virtio-scsi-single \
+  --serial0 socket --vga serial0 \
+  --net0 virtio,bridge=vmbr0 --agent 1,fstrim_cloned_disks=1 \
+  --ostype l26 --memory 2048 --cores 2
+# 桌面版请把 --serial0 socket --vga serial0 替换为：--vga virtio,memory=64 --tablet 1
+
+qm importdisk "${VMID}" "${IMAGE_DIR}/${IMAGE}" "${STORAGE}"
+DISK_REF="$(qm config "${VMID}" | awk '/^unused0:/ {print $2; exit}')"
+qm set "${VMID}" --scsi0 "${DISK_REF},discard=on,ssd=1"
+qm set "${VMID}" --boot order=scsi0
+qm set "${VMID}" --ipconfig0 ip=dhcp
+qm set "${VMID}" --ciuser root --cipassword "password"
+# 桌面版建议改为普通用户：--ciuser debian 或 --ciuser ubuntu
+qm template "${VMID}"
+```
+
+---
+
+## Fork 后自定义构建（GitHub Actions）
+
+1. Fork 本仓库并在 `Actions` 中启用工作流
+2. 打开 `Build PVE Cloud Templates` → `Run workflow`
+3. 按需调整参数（全部保持默认即自动构建最新稳定版全套 9 个模板并发布 Release）：
+
+| 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `root_password` | `password` | 镜像默认 root 密码 |
-| `node_major` | `24` | Node.js LTS 主版本 |
-| `python_version` | `3.14.4` | 额外编译安装的 Python 版本 |
-| `install_docker` | `true` | 是否安装 Docker CE |
+| `images` | `all` | 构建目标：`all` 或逗号分隔指定子集（如 `debian13desktop,ubuntu2604desktop`） |
+| `root_password` | `password` | 默认初始密码 |
+| `node_major` | `lts` | `lts` 自动解析最新 Node.js LTS 主版本，也可手动填数字如 `26` |
+| `python_version` | `latest` | `latest` 自动解析最新 Python 正式稳定版，也可手动填如 `3.15.3` |
+| `install_docker` | `true` | 是否安装 Docker CE（官方 `stable` 最新版） |
 | `install_node` | `true` | 是否安装 Node.js |
-| `install_extra_python` | `true` | 是否额外编译安装 Python |
-| `publish_release` | `true` | 是否发布到 GitHub Releases |
-| `keep_build_tools` | `false` | 是否保留完整编译环境 |
-| `apply_updates` | `true` | 是否在构建时执行系统更新 |
+| `install_extra_python` | `true` | 是否额外源码编译安装 Python |
+| `publish_release` | `true` | 是否发布到 GitHub Releases（大于 1900 MiB 自动分卷） |
+| `keep_build_tools` | `false` | 是否保留完整编译工具链 |
+| `apply_updates` | `true` | 是否在构建时执行系统安全更新 |
 
-如果 Release 发布时报权限错误，到 fork 仓库检查：
+如发布 Release 遇权限报错，请在仓库 `Settings -> Actions -> General -> Workflow permissions` 开启 `Read and write permissions`。
 
-```text
-Settings -> Actions -> General -> Workflow permissions
-```
-
-确认选择 `Read and write permissions`。
+---
 
 ## 本地构建
 
-在 Ubuntu 22.04 / 24.04 上运行：
+在 Debian 12/13 或 Ubuntu 22.04/24.04（具备 `libguestfs-tools` 与 `qemu-utils`）上运行：
 
 ```bash
 chmod +x ./build-pve-cloud-image.sh
 
-IMAGE_ID=debian12 ./build-pve-cloud-image.sh
+# 查看当前自动解析出的最新稳定版本
+./build-pve-cloud-image.sh --resolve-only
+
+# 构建单个镜像
 IMAGE_ID=debian13 ./build-pve-cloud-image.sh
-IMAGE_ID=ubuntu2204 ./build-pve-cloud-image.sh
-IMAGE_ID=ubuntu2404 ./build-pve-cloud-image.sh
-IMAGE_ID=ubuntu2604 ./build-pve-cloud-image.sh
+IMAGE_ID=debian13desktop ./build-pve-cloud-image.sh
 IMAGE_ID=ubuntu2604desktop ./build-pve-cloud-image.sh
+IMAGE_ID=rocky9 ./build-pve-cloud-image.sh
 ```
 
-常用环境变量：
+完整环境变量示例：
 
 ```bash
-IMAGE_ID=ubuntu2404 \
-WORKDIR=/tmp/pve-cloud-build/ubuntu2404 \
+IMAGE_ID=ubuntu2604desktop \
+WORKDIR=/tmp/pve-cloud-build/ubuntu2604desktop \
 ROOT_PASSWORD='password' \
-NODE_MAJOR=24 \
-PYTHON_VERSION=3.14.4 \
+NODE_MAJOR=lts \
+PYTHON_VERSION=latest \
 INSTALL_DOCKER=true \
 INSTALL_NODE=true \
 INSTALL_EXTRA_PYTHON=true \
-IMAGE_DISK_SIZE=8G \
 KEEP_BUILD_TOOLS=false \
 APPLY_UPDATES=true \
 ./build-pve-cloud-image.sh
 ```
-
-说明：
-
-- 默认虚拟磁盘为 `8G`
-- 默认根分区为 `/dev/sda1`
-- 默认清理 `snapd`、PackageKit、文档缓存和构建临时文件
-- 默认执行系统更新，降低首次登录后的可升级安全更新提示
-- GitHub Actions 固定使用 `ubuntu-22.04` runner，避免 `ubuntu-latest` 上 libguestfs / passt 网络栈差异
-- 工作流只上传最终 `.qcow2` 和 `.qcow2.sha256`，不会上传 `*-src.qcow2`、`*-work.qcow2`
-- GitHub Release 单个附件必须小于 2 GiB，工作流会在发布前检查
