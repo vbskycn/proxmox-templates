@@ -620,6 +620,14 @@ system_info:
 EOF
   fi
 
+  # 禁止 NetworkManager 自动新建默认 DHCP 连接，避免抢占 Cloud-init 静态 IP 配置
+  mkdir -p /etc/NetworkManager/conf.d
+  cat > /etc/NetworkManager/conf.d/99-pve-cloud-init.conf <<'EOF'
+[main]
+no-auto-default=*
+EOF
+  rm -f /etc/NetworkManager/system-connections/* 2>/dev/null || true
+
   systemctl set-default graphical.target
   systemctl enable NetworkManager || true
 }
@@ -638,6 +646,111 @@ install_desktop_ubuntu_gnome() {
   if compgen -G "/boot/vmlinuz-*-generic" >/dev/null; then
     DEBIAN_FRONTEND=noninteractive apt-get -y purge 'linux-image-*-kvm' 'linux-headers-*-kvm' linux-kvm linux-virtual linux-image-virtual || true
   fi
+
+  # 修复 Ubuntu 26.04 桌面版静态 IP 被 DHCP 抢占问题：
+  # 1) ubuntu-desktop 将 Netplan renderer 设为 NetworkManager，停用服务器版残留的 systemd-networkd 避免双管理器抢网卡；
+  # 2) Ubuntu 26.04 的 dracut initramfs 默认会在 initrd 阶段通过 zzzz-dracut-default.network 提前给 eth0 拿 DHCP，
+  #    导致正式系统 NetworkManager 误判为 external (connection-assumed) 而跳过 Cloud-init 静态 IP；
+  #    这里从 dracut initramfs 剔除网络模块并重建 initrd，让 eth0 干净交给 Cloud-init + NetworkManager。
+  systemctl disable systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service networkd-dispatcher.service || true
+  systemctl mask systemd-networkd-wait-online.service || true
+  if [ -d /etc/dracut.conf.d ] || command -v dracut >/dev/null 2>&1; then
+    mkdir -p /etc/dracut.conf.d
+    cat > /etc/dracut.conf.d/99-pve-no-initrd-network.conf <<'EOF'
+# 避免 initrd 阶段提前通过 DHCP 配置网卡，防止桌面版 NetworkManager 将 eth0 误判为 external 连接而忽略 Cloud-init 静态 IP。
+omit_dracutmodules+=" systemd-networkd dyn-netconf network network-legacy "
+EOF
+    if command -v dracut >/dev/null 2>&1; then
+      dracut --regenerate-all --force
+    elif command -v update-initramfs >/dev/null 2>&1; then
+      update-initramfs -u -k all
+    fi
+  fi
+
+  # 安装 Mozilla 官方原生 Firefox .deb 浏览器与简体中文包（绕过 Ubuntu 官方源的 snap 过渡壳，离线构建可靠且开机即用）
+  log "配置 Mozilla 官方 APT 源并安装原生 Firefox 中文浏览器..."
+  curl -fsSL --retry 3 "https://packages.mozilla.org/apt/repo-signing-key.gpg" -o /etc/apt/keyrings/packages.mozilla.org.asc
+  chmod a+r /etc/apt/keyrings/packages.mozilla.org.asc
+  cat > /etc/apt/sources.list.d/mozilla.list <<'EOF'
+deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main
+EOF
+  cat > /etc/apt/preferences.d/mozilla <<'EOF'
+Package: *
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+EOF
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades firefox firefox-l10n-zh-cn || \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades firefox || true
+
+  # 默认开启 Ubuntu 26.04 原生系统级 RDP（gnome-remote-desktop，监听 3389，支持 Windows mstsc 直连 GDM 登录桌面）。
+  # 通过首次启动一次性服务生成每台克隆机唯一的 TLS 证书并调用 grdctl --system 启用，完成后销毁临时凭据文件。
+  printf 'RDP_USER=%q\nRDP_PASS=%q\n' "${DEFAULT_DESKTOP_USER}" "${ROOT_PASSWORD}" > /etc/pve-grd-init.env
+  chmod 0600 /etc/pve-grd-init.env
+
+  cat > /usr/local/sbin/pve-init-gnome-rdp.sh <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+MARKER="/var/lib/gnome-remote-desktop/.pve-grd-initialized"
+ENV_FILE="/etc/pve-grd-init.env"
+[ ! -f "${MARKER}" ] || exit 0
+command -v grdctl >/dev/null 2>&1 || exit 0
+
+RDP_USER="ubuntu"
+RDP_PASS="password"
+if [ -f "${ENV_FILE}" ]; then
+  # shellcheck disable=SC1090
+  . "${ENV_FILE}"
+fi
+
+CERT_DIR="/var/lib/gnome-remote-desktop/.local/share/gnome-remote-desktop"
+TLS_KEY="${CERT_DIR}/rdp-tls.key"
+TLS_CRT="${CERT_DIR}/rdp-tls.crt"
+
+mkdir -p "${CERT_DIR}"
+openssl req -x509 -newkey rsa:2048 -nodes \
+  -keyout "${TLS_KEY}" \
+  -out "${TLS_CRT}" \
+  -days 3650 \
+  -subj "/CN=$(hostname -s 2>/dev/null || echo ubuntu-desktop)" >/dev/null 2>&1
+
+if id gnome-remote-desktop >/dev/null 2>&1; then
+  chown -R gnome-remote-desktop:gnome-remote-desktop /var/lib/gnome-remote-desktop
+fi
+chmod 0700 "${CERT_DIR}"
+chmod 0600 "${TLS_KEY}"
+chmod 0644 "${TLS_CRT}"
+
+grdctl --system rdp set-tls-key "${TLS_KEY}"
+grdctl --system rdp set-tls-cert "${TLS_CRT}"
+grdctl --system rdp set-credentials "${RDP_USER}" "${RDP_PASS}"
+grdctl --system rdp disable-view-only || true
+grdctl --system rdp enable
+
+touch "${MARKER}"
+rm -f "${ENV_FILE}"
+EOF
+  chmod 0700 /usr/local/sbin/pve-init-gnome-rdp.sh
+
+  cat > /etc/systemd/system/pve-grd-init.service <<'EOF'
+[Unit]
+Description=Initialize GNOME Remote Desktop (System RDP 3389) on first boot
+After=local-fs.target dbus.service
+Before=gnome-remote-desktop.service gdm3.service
+ConditionPathExists=!/var/lib/gnome-remote-desktop/.pve-grd-initialized
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pve-init-gnome-rdp.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target graphical.target
+EOF
+
+  systemctl enable pve-grd-init.service || true
+  systemctl enable gnome-remote-desktop.service || true
 
   # 确保不残留破坏 GNOME 50 Wayland 的 Xorg 强制配置
   rm -f /etc/gdm3/daemon.conf

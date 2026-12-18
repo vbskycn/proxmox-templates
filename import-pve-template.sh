@@ -798,7 +798,7 @@ if [ "${IMAGE_ID}" = "debian13desktop" ]; then
 elif [ "${IMAGE_ID}" = "ubuntu2604desktop" ]; then
   echo "桌面版提示（Ubuntu 26.04 GNOME）："
   echo "  - PVE 控制台（noVNC）可直接用 ${CIUSER} / ${ROOT_PASSWORD} 登录原生 Wayland 中文桌面。"
-  echo "  - 如需远程桌面，进入桌面后在「设置 -> 系统 -> 远程桌面」一键开启原生 RDP。"
+  echo "  - Windows 远程桌面（原生 GNOME RDP 3389 端口）已默认开启，使用 ubuntu / ${ROOT_PASSWORD} 直连即可。"
 fi
 if [ "${IMAGE_ID}" = "rocky10" ]; then
   echo "提示：Rocky Linux 10 要求 PVE 宿主机 CPU 支持 x86-64-v3（且 VM CPU 类型保持 host）。"

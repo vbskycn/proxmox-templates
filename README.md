@@ -11,7 +11,7 @@
 | `debian13desktop` | **Debian 13 Xfce 轻量桌面版** | `9113` | `debian-13-desktop-template` | `16G` | `debian` | X11 + LightDM + **xrdp** + 中文，2G 内存流畅，无需分卷 |
 | `ubuntu2404` | Ubuntu 24.04 LTS (Noble) | `9024` | `ubuntu-24.04-dev-template` | `8G` | `root` | 长期支持服务器版 |
 | `ubuntu2604` | Ubuntu 26.04 LTS (Resolute) | `9026` | `ubuntu-26.04-dev-template` | `8G` | `root` | 最新 LTS 服务器版 |
-| `ubuntu2604desktop` | **Ubuntu 26.04 LTS GNOME 桌面版** | `9126` | `ubuntu-26.04-desktop-template` | `20G` | `ubuntu` | 完整 `linux-generic` 内核 + 原生 Wayland + GNOME RDP + 中文 |
+| `ubuntu2604desktop` | **Ubuntu 26.04 LTS GNOME 桌面版** | `9126` | `ubuntu-26.04-desktop-template` | `20G` | `ubuntu` | 完整 `linux-generic` 内核 + 原生 Wayland + **默认 3389 RDP** + 中文 |
 | `rocky9` | Rocky Linux 9 | `9039` | `rocky-9-dev-template` | `12G` | `root` | 企业级 RHEL 9 兼容（支持全部 x86-64-v2 宿主机） |
 | `rocky10` | Rocky Linux 10 | `9040` | `rocky-10-dev-template` | `12G` | `root` | 新一代 RHEL 10 兼容（需宿主机 CPU 支持 `x86-64-v3`） |
 | `almalinux9` | AlmaLinux 9 | `9049` | `almalinux-9-dev-template` | `12G` | `root` | 企业级 RHEL 9 兼容 |
@@ -30,7 +30,7 @@
 - **Python**：保留系统 `python3` 不破坏系统包管理器，默认额外源码编译安装官方**最新正式稳定版**（`PYTHON_VERSION=latest`，安装到 `/opt/python-<版本>` 并软链至 `/usr/local/bin/python3.x` / `pip3.x`；编译工具默认在构建后自动清理，可勾选 `keep_build_tools` 保留）
 - **桌面环境**：
   - `debian13desktop`：完整 `linux-image-amd64` 桌面内核 + Xfce4 + LightDM + Firefox ESR + `xrdp` + 简体中文 + Noto CJK + `ibus-libpinyin`
-  - `ubuntu2604desktop`：完整 `linux-generic` 桌面内核 + 官方 `ubuntu-desktop`（原生 Wayland）+ `gnome-remote-desktop` + 简体中文语言包 + Noto CJK + `ibus-libpinyin`
+  - `ubuntu2604desktop`：完整 `linux-generic` 桌面内核 + 官方 `ubuntu-desktop`（原生 Wayland）+ 默认开启 `gnome-remote-desktop`（3389 RDP）+ 原生 Firefox 中文浏览器（Mozilla 官方 `.deb`）+ 简体中文语言包 + Noto CJK + `ibus-libpinyin`
 
 默认初始凭据：
 
@@ -135,7 +135,8 @@ done
 2. **Ubuntu 26.04 LTS GNOME 桌面版（`ubuntu2604desktop`）**
    - 适合需要现代 GNOME 50 桌面的用户（建议 `2C / 4G` 以上内存）。
    - Ubuntu 26.04（GNOME 50）为**纯 Wayland 架构**（上游已移除 GNOME Xorg 会话），请勿手动写入 `WaylandEnable=false`。
-   - 开机后在 PVE 控制台直接用 `ubuntu / password` 登录；如需远程桌面，进入桌面后在 **设置 → 系统 → 远程桌面** 开启 GNOME 原生 RDP（不再使用不兼容 Wayland 的 `xrdp`）。
+   - 开机后在 PVE 控制台直接用 `ubuntu / password` 登录。
+   - 已默认开启 **GNOME 原生系统级 RDP（`3389` 端口）**，每台克隆机首次启动自动生成独立 TLS 证书，可直接使用 Windows「远程桌面连接（mstsc）」输入虚拟机 IP 与 `ubuntu / password` 直连登录中文桌面（登录后也可在 **设置 → 系统 → 远程桌面** 修改远程凭据）。
 
 > 提示：如果从模板克隆桌面 VM 时，您手动在 PVE 的 Cloud-init 界面把用户改成了 `root`，由于 GDM3 / LightDM 默认禁止 `root` 图形登录，请改回普通用户名（如 `debian` / `ubuntu` 或自定义用户名）再启动。
 
