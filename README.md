@@ -178,6 +178,8 @@ ls /usr/local/bin/python3.*
 
 ## Fork 后自定义构建（GitHub Actions）
 
+工作流已内置定时自动编译：每两个月（2 / 4 / 6 / 8 / 10 / 12 月）1 日北京时间 **03:50** 自动全量构建最新稳定版 9 个模板并发布 Release。也可随时手动触发：
+
 1. Fork 本仓库并在 `Actions` 中启用工作流
 2. 打开 `Build PVE Cloud Templates` → `Run workflow`
 3. 按需调整参数（全部保持默认即自动构建最新稳定版全套 9 个模板并发布 Release）：
