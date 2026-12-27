@@ -2,10 +2,8 @@ name: Build PVE Cloud Templates
 
 on:
   schedule:
-    # GitHub Actions 定时任务使用 UTC（比北京时间慢 8 小时）：
-    # 前一日 19:50 UTC = 北京时间每两个月（2/4/6/8/10/12 月）1 日 03:50（避开 2 月 28/29 闰年差异）
-    - cron: "50 19 31 1,3,5,7 *"
-    - cron: "50 19 30 9,11 *"
+    # 每月 1 日 03:30 UTC 自动全量构建并发布 Release
+    - cron: "30 3 1 * *"
   workflow_dispatch:
     inputs:
       images:
