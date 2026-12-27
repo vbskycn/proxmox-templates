@@ -544,6 +544,16 @@ EOF
 [Resolve]
 FallbackDNS=223.5.5.5 1.1.1.1 8.8.8.8
 EOF
+    # 让 systemd-networkd 基于 PVE 网卡唯一 MAC 地址生成 DHCPv4/DHCPv6 DUID（DUID-LL），
+    # 即使未来从已开机 VM 直接克隆也彻底杜绝相同 DUID 导致的 IPv6 地址冲突刷屏。
+    mkdir -p /etc/systemd/networkd.conf.d
+    cat > /etc/systemd/networkd.conf.d/99-pve-duid-ll.conf <<'EOF'
+[DHCPv4]
+DUIDType=link-layer
+
+[DHCPv6]
+DUIDType=link-layer
+EOF
   fi
 
   mkdir -p /root/.ssh
@@ -1092,6 +1102,16 @@ verify_installed_versions() {
 
 cleanup_template_state() {
   log "清理模板临时状态、SSH 主机密钥与 machine-id..."
+  # 凡安装了 NetworkManager 的系统（桌面版与 RHEL 系）均统一使用基于 MAC 的 DHCPv4/DHCPv6 标识
+  if [ -d /etc/NetworkManager ]; then
+    mkdir -p /etc/NetworkManager/conf.d
+    cat > /etc/NetworkManager/conf.d/99-pve-duid-ll.conf <<'EOF'
+[connection]
+ipv4.dhcp-client-id=mac
+ipv6.dhcp-duid=ll
+EOF
+  fi
+
   if [ "${CLEAN_DOCS}" = "true" ]; then
     rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* /tmp/* /var/tmp/*
   fi
@@ -1100,9 +1120,11 @@ cleanup_template_state() {
   rm -rf /var/lib/cloud/instances/* /var/lib/cloud/instance
   rm -f /etc/netplan/50-cloud-init.yaml
   # 清理 SSH 主机密钥与 machine-id，防止克隆出的多台 VM 冲突
+  # 注意：此步骤之后严禁再次调用 virt-customize，否则其默认会重新回写固定 /etc/machine-id
   rm -f /etc/ssh/ssh_host_*
   rm -f /var/log/*.log /var/log/cloud-init*.log
   : > /etc/machine-id
+  chmod 0644 /etc/machine-id
   rm -f /var/lib/dbus/machine-id
 
   # RHEL 系在镜像内部使用自身 policycoreutils 的 setfiles 离线全盘打标，
